@@ -332,7 +332,7 @@ namespace GalacticScalePatch
 
         // GS2.Import itself is not patched: in the game Harmony rebuilds it with the MethodBuilder backend, which fails on it.
         // Only saves load .gs2 files (the custom JSON generator and ForceImport use .json), so the check sits in the loader.
-        [HarmonyPostfix, HarmonyPatch(typeof(GS2), nameof(GS2.LoadSettingsFromJson))]
+        [HarmonyPostfix, HarmonyPatch(typeof(GS2), nameof(GS2.LoadSettingsFromJson), new[] { typeof(string) })]
         static void RequireSettings(bool __result, string path)
         {
             if (!__result && path != null && path.EndsWith(".gs2", StringComparison.OrdinalIgnoreCase))

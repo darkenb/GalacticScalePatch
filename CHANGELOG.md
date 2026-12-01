@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.9
+
+Updated for Galactic Scale 2.81.4. The save settings check now targets the single-argument `GS2.LoadSettingsFromJson(string)` overload explicitly so it does not fail with an ambiguous match after 2.81.4 added an internal two-argument overload. All other fixes are unchanged.
+
 ## 1.0.8
 
 Updated for Galactic Scale 2.81.2. The fixes are unchanged; 2.81.2 does not touch the code they patch.
