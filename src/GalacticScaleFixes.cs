@@ -406,5 +406,32 @@ namespace GalacticScalePatch
                 if (hit.gameObject.GetComponentInParent<UnityEngine.UI.Selectable>() != null) return true;
             return false;
         }
+
+        // ---- Blueprint foundation: the fully flattened core scales with the planet, as the game's own brush does ----
+
+        // Blueprint paste compares unit-sphere distances with 0.0002, which is the brush core (8 m², 2.83 m) only at radius 200.
+        // On a radius-80 moon the core shrank to 1.13 m, points between tiles stayed partly flattened and hills showed through.
+        [HarmonyTranspiler]
+        [HarmonyPatch(typeof(BuildTool_BlueprintPaste), "TryComputeFlattenTerrainReformOnOrigin")]
+        [HarmonyPatch(typeof(BuildTool_BlueprintPaste), "TryComputeFlattenTerrainReform")]
+        [HarmonyPatch(typeof(BuildTool_BlueprintPaste), "ComputeFlattenTerrainReform")]
+        static IEnumerable<CodeInstruction> BlueprintCore(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod)
+        {
+            var code = new List<CodeInstruction>(instructions);
+            Func<CodeInstruction, bool> core = c => c.opcode == OpCodes.Ldc_R4 && c.operand is float f && f == 0.0002f;
+            Il.Require(Il.Count(code, core) == 2, "BuildTool_BlueprintPaste." + __originalMethod.Name + " core 0.0002");
+            for (int i = code.Count - 1; i >= 0; i--)
+                if (core(code[i]))
+                {
+                    code[i] = new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[i]);
+                    code.Insert(i + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GalacticScaleFixes), nameof(BlueprintCoreSquared))));
+                }
+            return code;
+        }
+
+        public static float BlueprintCoreSquared(BuildTool_BlueprintPaste tool) => CoreSquared(tool.planet.realRadius);
+
+        /// <summary>The game's 8 m² brush core on the unit sphere of a planet of <paramref name="radius"/></summary>
+        public static float CoreSquared(float radius) => 8f / (radius * radius);
     }
 }

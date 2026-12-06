@@ -1,10 +1,10 @@
 # BUG_GalacticScalePatch
 
-Fixes for Galactic Scale 2.81.5, applied while the game runs. Galactic Scale's own files are not changed: removing this mod gives you plain Galactic Scale back.
+Fixes for Galactic Scale 2.81.6, applied while the game runs. Galactic Scale's own files are not changed: removing this mod gives you plain Galactic Scale back.
 
 If the installed Galactic Scale is not the version these fixes were written for, nothing is patched and the BepInEx log says so. Layout fixes for Galactic Scale's screens are in [BUG_UIFix](https://thunderstore.io/c/dyson-sphere-program/p/BUG/BUG_UIFix/).
 
-This mod only applies fixes; it adds no features of its own. It needs Galactic Scale 2.81.5 and does nothing without it.
+This mod only applies fixes; it adds no features of its own. It needs Galactic Scale 2.81.6 and does nothing without it.
 
 ## Memory
 
@@ -27,6 +27,10 @@ This mod only applies fixes; it adds no features of its own. It needs Galactic S
 ## Saves
 
 - If a save's Galactic Scale settings file (`.gs2`) cannot be read, loading stops with an error. Before, the save was loaded with the settings of the previous galaxy, which could break it.
+
+## Blueprint foundation
+
+- Foundation pasted from a blueprint on a planet smaller or larger than the vanilla size flattens the ground like the game's own foundation brush. Before, the game's blueprint code flattened too small an area under each tile on small planets, and hills showed through the foundation in large patches.
 
 ## Error log
 

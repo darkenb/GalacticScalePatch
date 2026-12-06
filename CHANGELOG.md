@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.12
+
+Blueprint foundation on planets smaller or larger than the vanilla 200 radius now flattens the ground like the game's own foundation brush. The game's blueprint code sizes the fully flattened area under each tile for radius 200 only; on a radius-80 moon it shrank to less than half, so hills showed through pasted foundation in large patches. Foundation already pasted keeps those patches until it is painted over again.
+
+## 1.0.11
+
+Updated for Galactic Scale 2.81.6. The fixes are unchanged; 2.81.6 does not touch the code they patch.
+
 ## 1.0.10
 
 Updated for Galactic Scale 2.81.5 (game version 0.10.35.29642). The fixes are unchanged; 2.81.5 does not touch the code they patch.
