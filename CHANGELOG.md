@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.13
+
+- Fixed `ScanPlanetGS` data race: planets that already have live `PlanetRawData` (`calcPlanet.data != null`) are no longer overwritten (`GenerateTerrain`, `vegeCursor = 1`, `veinCursor = 1`) on the background scan worker thread.
+- Replaced sticky `currentSelectedGameObject` check in `StarMapClick` with true press-origin drag tracking and reused `PointerEventData` (fixing blocked star clicks when a setting control remained focused).
+- Replaced `lock (planetScanThreadError)` (string lock / null crash risk) with a dedicated lock object; replaced worker-thread `UIRoot.instance == null` with `ReferenceEquals`; switched `Monitor.Enter` to `ref bool lockTaken`.
+- Fixed intermittent invisible planet surfaces across star reloads / overlapping gas-giant-moon transitions: `SetLocalStar` now re-attaches any already-created or in-progress `PlanetSimulator` instead of orphaning it in `planetSimulators[]`, and `NotifyLoaded` / `OnActivePlanetFactoryLoaded` / GS2 `RestoreLocalPlanetSurface` repair orphaned simulators, camera-hidden terrain/reform layers (e.g. `cameraHiddenRenderers=100` stuck on layer 31), disabled `reformRenderer`, and stale local poses. Also guarded `ReleaseGenerationResources` from destroying shared theme materials/textures while a live galaxy is actively loaded and running.
+- Fixed branch-label placement in `ToTheme` transpiler (moved labels onto `ldarg.0` before the injected call), guarded `CoreSquared` / `BlueprintCoreSquared` against `<= 0` / `NaN` / `Infinity` / null, silenced `AlreadyFixed()` HarmonyX warning via `Type.GetMethod`, added version-mismatch warning log, wrapped `AlreadyFixed()` in `try/catch`, and added `OnDestroy()` cleanup.
+
 ## 1.0.12
 
 Blueprint foundation on planets smaller or larger than the vanilla 200 radius now flattens the ground like the game's own foundation brush. The game's blueprint code sizes the fully flattened area under each tile for radius 200 only; on a radius-80 moon it shrank to less than half, so hills showed through pasted foundation in large patches. Foundation already pasted keeps those patches until it is painted over again.

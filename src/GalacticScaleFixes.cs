@@ -18,16 +18,16 @@ namespace GalacticScalePatch
 {
     public static class GalacticScaleFixes
     {
-        public static bool AlreadyFixed() => AccessTools.Method(typeof(Modeler), "CancelPendingScans") != null;
+        public static bool AlreadyFixed() => typeof(Modeler).GetMethod("CancelPendingScans", AccessTools.all) != null;
 
         // ---- Galaxy generation: one generation at a time, from a clean scan queue and a galaxy view ----
 
         // A settings change must not replace GSSettings while a worker scans the old galaxy.
         [HarmonyPrefix, HarmonyPatch(typeof(GS2), nameof(GS2.ProcessGalaxy))]
-        static void LockGeneration(out object __state)
+        static void LockGeneration(out bool __state)
         {
-            __state = planetProcessingLock;
-            Monitor.Enter(__state);
+            __state = false;
+            Monitor.Enter(planetProcessingLock, ref __state);
             Modeler.Reset();
             SystemDisplay.inSystemDisplay = false;
             SystemDisplay.viewStar = null;
@@ -36,14 +36,15 @@ namespace GalacticScalePatch
         }
 
         [HarmonyFinalizer, HarmonyPatch(typeof(GS2), nameof(GS2.ProcessGalaxy))]
-        static Exception UnlockGeneration(object __state, Exception __exception)
+        static Exception UnlockGeneration(bool __state, Exception __exception)
         {
-            if (__state != null) Monitor.Exit(__state);
+            if (__state) Monitor.Exit(planetProcessingLock);
             return __exception;
         }
 
         // ---- Planet scan worker: keep existing planet data, free scan data also on failure, stop on out of memory ----
 
+        static readonly object scanErrorLock = new object();
         static volatile bool scanMemoryExhausted;
 
         static void CancelPendingScans()
@@ -102,7 +103,7 @@ namespace GalacticScalePatch
                         }
                         catch (Exception ex)
                         {
-                            lock (planetScanThreadError)
+                            lock (scanErrorLock)
                                 if (string.IsNullOrEmpty(planetScanThreadError)) planetScanThreadError = ex.ToString();
                             if (ex is OutOfMemoryException)
                             {
@@ -119,7 +120,9 @@ namespace GalacticScalePatch
                         {
                             calcPlanet.scanning = false;
                             // An empty scan during a quit to the main menu must not be committed as scanned.
-                            calcPlanet.scanned = scanSucceeded && (UIRoot.instance == null || !UIRoot.instance.backToMainMenu);
+                            // Use ReferenceEquals on the worker thread instead of Unity's main-thread Object.op_Equality.
+                            var ui = UIRoot.instance;
+                            calcPlanet.scanned = scanSucceeded && (ReferenceEquals(ui, null) || !ui.backToMainMenu);
                             if (Modeler.processing.Contains(calcPlanet)) Modeler.processing.Remove(calcPlanet);
                         }
                     }
@@ -135,19 +138,23 @@ namespace GalacticScalePatch
             PlanetAlgorithm planetAlgorithm = Algorithm(calcPlanet);
             if (planetAlgorithm == null || planetAlgorithm is NullAlgorithm) return false;
             bool hadData = calcPlanet.data != null;
+            if (hadData)
+            {
+                // Never overwrite a loaded planet's live PlanetRawData (terrain/vege/veins) from the scan worker thread.
+                if (calcPlanet.veinGroups == null || calcPlanet.veinGroups.Length == 0) calcPlanet.SummarizeVeinGroups();
+                calcPlanet.NotifyScanEnded();
+                __result = true;
+                return false;
+            }
             GS2.Log($"Scanning {calcPlanet.name}" + (planetAlgorithm is GS2PlanetAlgorithm ? " (GS)" : ""));
             var highStopwatch = new HighStopwatch();
             highStopwatch.Begin();
             try
             {
-                // A loaded planet keeps its data; the old code replaced it with fresh scan data.
-                if (!hadData)
-                {
-                    calcPlanet.data = new PlanetRawData(calcPlanet.precision);
-                    calcPlanet.modData = calcPlanet.data.InitModData(calcPlanet.modData);
-                    calcPlanet.data.CalcVerts();
-                    calcPlanet.aux = new PlanetAuxData(calcPlanet);
-                }
+                calcPlanet.data = new PlanetRawData(calcPlanet.precision);
+                calcPlanet.modData = calcPlanet.data.InitModData(calcPlanet.modData);
+                calcPlanet.data.CalcVerts();
+                calcPlanet.aux = new PlanetAuxData(calcPlanet);
                 try
                 {
                     planetAlgorithm.GenerateTerrain(calcPlanet.mod_x, calcPlanet.mod_y);
@@ -230,6 +237,8 @@ namespace GalacticScalePatch
         [HarmonyPrefix, HarmonyPatch(typeof(GSSettings), nameof(GSSettings.Reset))]
         static void ReleaseGenerationResources()
         {
+            // Never destroy shared theme materials/textures while a live galaxy is actively loaded and running.
+            if (GameMain.isRunning && !DSPGame.IsMenuDemo && !GameMain.isLoading && !SystemDisplay.inGalaxySelect && GameMain.localStar != null) return;
             var persistent = new HashSet<GSTheme>(ThemeLibrary.Vanilla().Values);
             if (GS2.externalThemes != null) persistent.UnionWith(GS2.externalThemes.Values);
             var shared = new HashSet<Object>();
@@ -307,8 +316,9 @@ namespace GalacticScalePatch
             var code = new List<CodeInstruction>(instructions);
             int i = code.FindIndex(c => IsCall(c, typeof(Utils), nameof(Utils.TintCubeMap)));
             Il.Require(i >= 0 && Il.Count(code, c => IsCall(c, typeof(Utils), nameof(Utils.TintCubeMap))) == 1, "GSAmbientSettings.ToTheme TintCubeMap");
-            code[i] = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GalacticScaleFixes), nameof(CachedTint))).MoveLabelsFrom(code[i]);
-            code.InsertRange(i, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1) });
+            var ld0 = new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[i]);
+            code[i] = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GalacticScaleFixes), nameof(CachedTint)));
+            code.InsertRange(i, new[] { ld0, new CodeInstruction(OpCodes.Ldarg_1) });
             return code;
         }
 
@@ -382,13 +392,21 @@ namespace GalacticScalePatch
         // the system view then opened under the other mods' settings rows.
         // GS clicks on every frame the button is held, at the cursor. Dragging a slider past the end of its bar put the cursor
         // over the map and opened a star system mid-drag, so a press that began on a setting stays off the map until released.
-        [HarmonyPrefix, HarmonyPatch(typeof(SystemDisplay), nameof(SystemDisplay.OnStarMapClick))]
-        static bool StarMapClick() => !PressOnControl() && !DragFromControl();
+        static bool dragStartedOnControl;
+        static int dragCheckedFrame = -1;
+        static UnityEngine.EventSystems.EventSystem cachedEvents;
+        static UnityEngine.EventSystems.PointerEventData cachedPointer;
 
-        static bool DragFromControl()
+        [HarmonyPrefix, HarmonyPatch(typeof(SystemDisplay), nameof(SystemDisplay.OnStarMapClick))]
+        static bool StarMapClick()
         {
-            GameObject selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
-            return selected != null && selected.GetComponentInParent<UnityEngine.UI.Selectable>() != null;
+            bool onControl = PressOnControl();
+            int frame = Time.frameCount;
+            if (Input.GetMouseButtonDown(0)) dragStartedOnControl = onControl;
+            else if (!Input.GetMouseButton(0)) dragStartedOnControl = false;
+            else if (dragCheckedFrame != frame && dragCheckedFrame != frame - 1) dragStartedOnControl = onControl;
+            dragCheckedFrame = frame;
+            return !onControl && !dragStartedOnControl;
         }
 
         [HarmonyPrefix, HarmonyPatch(typeof(SystemDisplay), nameof(SystemDisplay.OnStarMapRightClick))]
@@ -400,10 +418,16 @@ namespace GalacticScalePatch
         {
             var events = UnityEngine.EventSystems.EventSystem.current;
             if (events == null) return false;
+            if (cachedEvents != events || cachedPointer == null)
+            {
+                cachedEvents = events;
+                cachedPointer = new UnityEngine.EventSystems.PointerEventData(events);
+            }
+            cachedPointer.position = Input.mousePosition;
             hits.Clear();
-            events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events) { position = Input.mousePosition }, hits);
+            events.RaycastAll(cachedPointer, hits);
             foreach (var hit in hits)
-                if (hit.gameObject.GetComponentInParent<UnityEngine.UI.Selectable>() != null) return true;
+                if (hit.gameObject != null && hit.gameObject.GetComponentInParent<UnityEngine.UI.Selectable>() != null) return true;
             return false;
         }
 
@@ -429,9 +453,140 @@ namespace GalacticScalePatch
             return code;
         }
 
-        public static float BlueprintCoreSquared(BuildTool_BlueprintPaste tool) => CoreSquared(tool.planet.realRadius);
+        public static float BlueprintCoreSquared(BuildTool_BlueprintPaste tool) =>
+            tool?.planet != null ? CoreSquared(tool.planet.realRadius) : 0.0002f;
 
         /// <summary>The game's 8 m² brush core on the unit sphere of a planet of <paramref name="radius"/></summary>
-        public static float CoreSquared(float radius) => 8f / (radius * radius);
+        public static float CoreSquared(float radius) =>
+            radius > 0f && !float.IsNaN(radius) && !float.IsInfinity(radius) ? 8f / (radius * radius) : 0.0002f;
+
+        // ---- Planet surface visibility: keep PlanetSimulators registered across star reloads and repair hidden layers ----
+        // StarData.Load() allocates a fresh UniverseSimulator.planetSimulators[] even when a planet finished modeling or was
+        // still loading across a star transition, leaving its PlanetSimulator unregistered so UpdateUniversalPosition() and
+        // SetLayers() never run (all 100 terrain renderers remain stuck on hidden layer 31 while buildings still render).
+        // GS2's RestoreLocalPlanetSurface() reports cameraHiddenRenderers=100 but never re-registers the simulator or resets layers.
+
+        static readonly FieldInfo simLayerSetField = AccessTools.Field(typeof(PlanetSimulator), "layerSet");
+
+        public static bool IsLayerHidden(int layer, int cullingMask)
+        {
+            if (layer < 0 || layer > 31) return true;
+            if (layer == 30 || layer == 31) return true;
+            return cullingMask != 0 && (cullingMask & (1 << layer)) == 0;
+        }
+
+        static bool AttachPlanetSimulator(UniverseSimulator us, PlanetData planet)
+        {
+            if (us == null || planet == null || us.planetSimulators == null || planet.star == null || planet.star != GameMain.localStar) return false;
+            int idx = planet.index;
+            if (idx < 0 || idx >= us.planetSimulators.Length) return false;
+            GameObject go = planet.gameObject;
+            if (go == null && currentModelingPlanet == planet) go = tmpPlanetGameObject;
+            if (go == null) return false;
+            var sim = go.GetComponent<PlanetSimulator>();
+            if (sim == null || us.planetSimulators[idx] == sim) return false;
+            us.planetSimulators[idx] = sim;
+            return true;
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(UniverseSimulator), nameof(UniverseSimulator.SetLocalStar))]
+        static void ReattachPlanetSimulators(UniverseSimulator __instance, StarData star)
+        {
+            if (__instance == null || star == null || __instance.planetSimulators == null || star.planets == null) return;
+            int len = Math.Min(star.planetCount, Math.Min(star.planets.Length, __instance.planetSimulators.Length));
+            for (int i = 0; i < len; i++)
+            {
+                if (__instance.planetSimulators[i] != null) continue;
+                PlanetData p = star.planets[i];
+                if (p == null) continue;
+                GameObject go = p.gameObject;
+                if (go == null && currentModelingPlanet == p) go = tmpPlanetGameObject;
+                if (go == null) continue;
+                var sim = go.GetComponent<PlanetSimulator>();
+                if (sim != null) __instance.planetSimulators[i] = sim;
+            }
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(PlanetData), nameof(PlanetData.NotifyLoaded))]
+        static void AfterPlanetLoaded(PlanetData __instance)
+        {
+            if (__instance == null || __instance.star != GameMain.localStar) return;
+            bool reattached = AttachPlanetSimulator(GameMain.universeSimulator, __instance);
+            if (__instance == GameMain.localPlanet && !__instance.factoryLoading)
+                EnsureLocalPlanetSurfaceVisible(__instance, reattached);
+            else if (reattached)
+                Plugin.Log?.LogWarning($"Re-attached orphaned PlanetSimulator on {__instance.displayName}");
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(GameData), nameof(GameData.OnActivePlanetFactoryLoaded))]
+        static void AfterLocalFactoryLoaded(PlanetData planet) => EnsureLocalPlanetSurfaceVisible(planet, false);
+
+        [HarmonyPostfix, HarmonyPatch(typeof(PatchOnGameData), "RestoreLocalPlanetSurface")]
+        static void AfterRestoreLocalPlanetSurface(PlanetData __0) => EnsureLocalPlanetSurfaceVisible(__0, false);
+
+        static void EnsureLocalPlanetSurfaceVisible(PlanetData planet, bool alreadyReattached)
+        {
+            if (planet == null || planet != GameMain.localPlanet || !planet.loaded || planet.loading || planet.factoryLoading || planet.type == EPlanetType.Gas) return;
+            var starmap = UIRoot.instance?.uiGame?.starmap;
+            if (starmap != null && starmap.active) return;
+            GameObject go = planet.gameObject;
+            GameObject body = planet.bodyObject;
+            if (go == null || body == null) return;
+            var sim = go.GetComponent<PlanetSimulator>();
+            if (sim == null) return;
+
+            bool reattached = AttachPlanetSimulator(GameMain.universeSimulator, planet) || alreadyReattached;
+            Camera cam = Camera.main;
+            int camMask = cam != null ? cam.cullingMask : 0;
+
+            bool layerBad = go.layer != 0 || body.layer != 9;
+            var renderers = planet.meshRenderers;
+            if (!layerBad && renderers != null)
+            {
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var r = renderers[i];
+                    if (r != null && r.gameObject.layer != 9 && IsLayerHidden(r.gameObject.layer, camMask))
+                    {
+                        layerBad = true;
+                        break;
+                    }
+                }
+            }
+            bool reformBad = false;
+            if (sim.reformRenderer != null)
+            {
+                if (!sim.reformRenderer.enabled || !sim.reformRenderer.gameObject.activeSelf) reformBad = true;
+                else if (sim.reformRenderer.gameObject.layer != 9 && IsLayerHidden(sim.reformRenderer.gameObject.layer, camMask)) layerBad = true;
+            }
+
+            if (layerBad)
+            {
+                simLayerSetField?.SetValue(sim, false);
+                sim.SetLayers();
+                if (renderers != null)
+                    for (int i = 0; i < renderers.Length; i++)
+                    {
+                        var r = renderers[i];
+                        if (r != null && r.gameObject.layer != 9 && IsLayerHidden(r.gameObject.layer, camMask))
+                            r.gameObject.layer = 9;
+                    }
+                if (sim.reformRenderer != null && sim.reformRenderer.gameObject.layer != 9 && IsLayerHidden(sim.reformRenderer.gameObject.layer, camMask))
+                    sim.reformRenderer.gameObject.layer = 9;
+            }
+            if (reformBad && sim.reformRenderer != null)
+            {
+                sim.reformRenderer.gameObject.SetActive(true);
+                sim.reformRenderer.enabled = true;
+            }
+
+            Transform tr = go.transform;
+            bool poseBad = tr.localPosition.sqrMagnitude > 0.001f || tr.localScale != Vector3.one || tr.localRotation != Quaternion.identity;
+            if ((reattached || layerBad || reformBad || poseBad) && GameMain.mainPlayer != null && cam != null && sim.sphereCollider != null && sim.reformRenderer != null)
+                sim.UpdateUniversalPosition(GameMain.mainPlayer.uPosition, cam.transform.position);
+
+            if (reattached || layerBad || reformBad || poseBad)
+                Plugin.Log?.LogWarning($"Repaired local planet surface on {planet.displayName} (reattached={reattached}, layers={layerBad}, reform={reformBad}, pose={poseBad})");
+        }
     }
 }

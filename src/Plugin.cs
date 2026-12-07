@@ -6,33 +6,36 @@ using BepInEx.Bootstrap;
 using BepInEx.Logging;
 using HarmonyLib;
 
-[assembly: AssemblyVersion("1.0.12.0")]
-[assembly: AssemblyFileVersion("1.0.12.0")]
-[assembly: AssemblyInformationalVersion("1.0.12")]
+[assembly: AssemblyVersion("1.0.13.0")]
+[assembly: AssemblyFileVersion("1.0.13.0")]
+[assembly: AssemblyInformationalVersion("1.0.13")]
 
 namespace GalacticScalePatch
 {
     // Fixes for GalacticScale 2.81.6, applied to the original mod at runtime with Harmony. GalacticScale's own DLL is
     // not changed. A build of GalacticScale that already carries these fixes is left alone.
-    [BepInPlugin(Guid, "BUG_GalacticScalePatch", "1.0.12")]
+    [BepInPlugin(Guid, "BUG_GalacticScalePatch", "1.0.13")]
     [BepInDependency(GalacticScale)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "bug.dsp.galacticscalepatch", GalacticScale = "dsp.galactic-scale.2";
+        public const string Guid = "bug.dsp.galacticscalepatch", GalacticScale = "dsp.galactic-scale.2", ExpectedVersion = "2.81.6";
         internal static ManualLogSource Log;
+        Harmony harmony;
 
         void Awake()
         {
             Log = Logger;
-            if (GalacticScaleFixes.AlreadyFixed())
-            {
-                Log.LogInfo("GalacticScale already contains these fixes, nothing patched");
-                return;
-            }
             string version = Chainloader.PluginInfos.TryGetValue(GalacticScale, out var info) ? info.Metadata.Version.ToString() : "?";
-            var harmony = new Harmony(Guid);
+            if (version != ExpectedVersion)
+                Log.LogWarning("GalacticScale " + version + " differs from tested version " + ExpectedVersion + "; attempting patches with all-or-nothing rollback");
+            harmony = new Harmony(Guid);
             try
             {
+                if (GalacticScaleFixes.AlreadyFixed())
+                {
+                    Log.LogInfo("GalacticScale already contains these fixes, nothing patched");
+                    return;
+                }
                 harmony.PatchAll(typeof(GalacticScaleFixes));
                 Log.LogInfo("GalacticScale " + version + " patched");
             }
@@ -42,6 +45,11 @@ namespace GalacticScalePatch
                 Log.LogError("GalacticScale " + version + " could not be patched; it is left as it is. " + e);
                 Undo.All(harmony);
             }
+        }
+
+        void OnDestroy()
+        {
+            if (harmony != null) { Undo.All(harmony); harmony = null; }
         }
     }
 
