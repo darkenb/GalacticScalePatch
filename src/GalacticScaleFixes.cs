@@ -524,11 +524,31 @@ namespace GalacticScalePatch
         [HarmonyPostfix, HarmonyPatch(typeof(PatchOnGameData), "RestoreLocalPlanetSurface")]
         static void AfterRestoreLocalPlanetSurface(PlanetData __0) => EnsureLocalPlanetSurfaceVisible(__0, false);
 
-        static void EnsureLocalPlanetSurfaceVisible(PlanetData planet, bool alreadyReattached)
+        // The load-time hooks above miss a surface that goes hidden later, or while the starmap was open at load:
+        // re-check about every 2 s so it comes back without reloading the save.
+        static int surfaceCheckTick;
+        static bool surfaceCheckWarned;
+
+        [HarmonyPostfix, HarmonyPatch(typeof(Player), nameof(Player.GameTick))]
+        static void PeriodicSurfaceCheck(Player __instance)
         {
-            if (planet == null || planet != GameMain.localPlanet || !planet.loaded || planet.loading || planet.factoryLoading || planet.type == EPlanetType.Gas) return;
-            var starmap = UIRoot.instance?.uiGame?.starmap;
-            if (starmap != null && starmap.active) return;
+            if (__instance != GameMain.mainPlayer || ++surfaceCheckTick < 120) return;
+            surfaceCheckTick = 0;
+            try { EnsureLocalPlanetSurfaceVisible(GameMain.localPlanet, false, true); }
+            catch (Exception e)
+            {
+                if (!surfaceCheckWarned) Plugin.Log?.LogError("Surface check: " + e);
+                surfaceCheckWarned = true;
+            }
+        }
+
+        static void EnsureLocalPlanetSurfaceVisible(PlanetData planet, bool alreadyReattached, bool periodic = false)
+        {
+            if (planet == null || planet != GameMain.localPlanet || !planet.loaded || planet.loading || planet.factoryLoading) return;
+            var uiGame = UIRoot.instance?.uiGame;
+            // Starmap and Dyson editor switch cameras/layers on purpose.
+            if (uiGame?.starmap != null && uiGame.starmap.active) return;
+            if (uiGame?.dysonEditor != null && uiGame.dysonEditor.active) return;
             GameObject go = planet.gameObject;
             GameObject body = planet.bodyObject;
             if (go == null || body == null) return;
@@ -554,7 +574,7 @@ namespace GalacticScalePatch
                 }
             }
             bool reformBad = false;
-            if (sim.reformRenderer != null)
+            if (sim.reformRenderer != null && planet.type != EPlanetType.Gas)  // gas giants have no reform layer to show
             {
                 if (!sim.reformRenderer.enabled || !sim.reformRenderer.gameObject.activeSelf) reformBad = true;
                 else if (sim.reformRenderer.gameObject.layer != 9 && IsLayerHidden(sim.reformRenderer.gameObject.layer, camMask)) layerBad = true;
@@ -581,7 +601,8 @@ namespace GalacticScalePatch
             }
 
             Transform tr = go.transform;
-            bool poseBad = tr.localPosition.sqrMagnitude > 0.001f || tr.localScale != Vector3.one || tr.localRotation != Quaternion.identity;
+            // The periodic check acts on hidden layers only: a pose off origin alone is not proven wrong mid-flight.
+            bool poseBad = !periodic && (tr.localPosition.sqrMagnitude > 0.001f || tr.localScale != Vector3.one || tr.localRotation != Quaternion.identity);
             if ((reattached || layerBad || reformBad || poseBad) && GameMain.mainPlayer != null && cam != null && sim.sphereCollider != null && sim.reformRenderer != null)
                 sim.UpdateUniversalPosition(GameMain.mainPlayer.uPosition, cam.transform.position);
 

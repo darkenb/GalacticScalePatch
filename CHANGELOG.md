@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.14
+
+- Invisible planet surface (buildings visible, ground gone) could stay until the save was reloaded: the repair ran only when a planet or its factory loaded, skipped gas giants, and gave up if the starmap was open at that moment. The local planet is now re-checked about every 2 seconds (paused while the starmap or Dyson editor is open), gas giants included.
+
 ## 1.0.13
 
 - Fixed `ScanPlanetGS` data race: planets that already have live `PlanetRawData` (`calcPlanet.data != null`) are no longer overwritten (`GenerateTerrain`, `vegeCursor = 1`, `veinCursor = 1`) on the background scan worker thread.

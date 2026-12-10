@@ -1,6 +1,6 @@
 {
     "name": "BUG_GalacticScalePatch",
-    "version_number": "1.0.13",
+    "version_number": "1.0.14",
     "website_url": "https://github.com/darkenb/GalacticScalePatch",
     "description": "Fixes for Galactic Scale 2.81.6, applied at runtime: memory leaks and crashes in galaxy generation, planet scanning and save loading, and blueprint foundation on small planets. Galactic Scale itself is not changed.",
     "dependencies": [
