@@ -6,19 +6,19 @@ using BepInEx.Bootstrap;
 using BepInEx.Logging;
 using HarmonyLib;
 
-[assembly: AssemblyVersion("1.0.14.0")]
-[assembly: AssemblyFileVersion("1.0.14.0")]
-[assembly: AssemblyInformationalVersion("1.0.14")]
+[assembly: AssemblyVersion("1.0.17.0")]
+[assembly: AssemblyFileVersion("1.0.17.0")]
+[assembly: AssemblyInformationalVersion("1.0.17")]
 
 namespace GalacticScalePatch
 {
-    // Fixes for GalacticScale 2.81.6, applied to the original mod at runtime with Harmony. GalacticScale's own DLL is
+    // Fixes for GalacticScale 2.81.8, applied to the original mod at runtime with Harmony. GalacticScale's own DLL is
     // not changed. A build of GalacticScale that already carries these fixes is left alone.
-    [BepInPlugin(Guid, "BUG_GalacticScalePatch", "1.0.14")]
+    [BepInPlugin(Guid, "BUG_GalacticScalePatch", "1.0.17")]
     [BepInDependency(GalacticScale)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "bug.dsp.galacticscalepatch", GalacticScale = "dsp.galactic-scale.2", ExpectedVersion = "2.81.6";
+        public const string Guid = "bug.dsp.galacticscalepatch", GalacticScale = "dsp.galactic-scale.2", ExpectedVersion = "2.81.8";
         internal static ManualLogSource Log;
         Harmony harmony;
 
@@ -27,7 +27,10 @@ namespace GalacticScalePatch
             Log = Logger;
             string version = Chainloader.PluginInfos.TryGetValue(GalacticScale, out var info) ? info.Metadata.Version.ToString() : "?";
             if (version != ExpectedVersion)
-                Log.LogWarning("GalacticScale " + version + " differs from tested version " + ExpectedVersion + "; attempting patches with all-or-nothing rollback");
+            {
+                Log.LogWarning("Expected GalacticScale " + ExpectedVersion + ", found " + version + ". Skipping patches.");
+                return;
+            }
             harmony = new Harmony(Guid);
             try
             {
@@ -41,7 +44,7 @@ namespace GalacticScalePatch
             }
             catch (Exception e)
             {
-                // All or nothing: half of the fixes would leave galaxy generation inconsistent.
+                // All or nothing: avoid a partially applied patch set.
                 Log.LogError("GalacticScale " + version + " could not be patched; it is left as it is. " + e);
                 Undo.All(harmony);
             }
@@ -67,19 +70,4 @@ namespace GalacticScalePatch
         }
     }
 
-    internal static class Il
-    {
-        // Transpiler helper: fails the whole patch when a pattern is missing, instead of patching half.
-        internal static void Require(bool found, string what)
-        {
-            if (!found) throw new InvalidOperationException("pattern not found: " + what);
-        }
-
-        internal static int Count(List<CodeInstruction> code, Func<CodeInstruction, bool> match)
-        {
-            int n = 0;
-            foreach (var c in code) if (match(c)) n++;
-            return n;
-        }
-    }
 }

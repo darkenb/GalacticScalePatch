@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.17
+
+- Target Galactic Scale 2.81.8. Keep audio and reflection sharing and hive orbit validation. Galactic Scale handles custom ocean materials.
+
+## 1.0.16
+
+- During save loading, prefer an in-range hive orbit when Galactic Scale draws another invalid radius. Keep the original draw when no suitable candidate remains.
+
+## 1.0.15
+
+- Target Galactic Scale 2.81.7. Removed the surface, foundation, scan, generation, preview input, save validation and error logging patches now handled upstream. Galactic Scale also handles tint caching and preview cleanup.
+- Share ambient clips in CopySettingsAndAssets and custom reflection maps in Clone. Other Galactic Scale versions are skipped.
+
 ## 1.0.14
 
 - Invisible planet surface (buildings visible, ground gone) could stay until the save was reloaded: the repair ran only when a planet or its factory loaded, skipped gas giants, and gave up if the starmap was open at that moment. The local planet is now re-checked about every 2 seconds (paused while the starmap or Dyson editor is open), gas giants included.
