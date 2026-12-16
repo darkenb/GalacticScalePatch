@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.18
+
+- Target Galactic Scale 2.81.9. The patched methods are unchanged; audio and reflection sharing and hive orbit validation still apply.
+
 ## 1.0.17
 
 - Target Galactic Scale 2.81.8. Keep audio and reflection sharing and hive orbit validation. Galactic Scale handles custom ocean materials.

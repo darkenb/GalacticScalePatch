@@ -1,10 +1,10 @@
 # BUG_GalacticScalePatch
 
-Galactic Scale 2.81.8 still duplicates ambient audio clips and custom reflection cubemaps when it copies themes. This mod shares those read-only assets between copies. Galactic Scale still creates its own materials and tinted maps and handles preview cleanup.
+Galactic Scale 2.81.9 still duplicates ambient audio clips and custom reflection cubemaps when it copies themes. This mod shares those read-only assets between copies. Galactic Scale still creates its own materials and tinted maps and handles preview cleanup.
 
 When loading a save, Galactic Scale sometimes replaces an out-of-range Dark Fog hive orbit with another out-of-range orbit. If this happens, the patch chooses an unused candidate within the same limits from Galactic Scale's list. If none fits, the original choice stands. This does not change new galaxy generation or edit save files directly.
 
-The runtime patches apply only to Galactic Scale 2.81.8. Other versions are skipped and logged. Removing the plugin restores the original behavior. The star count display fix is in [BUG_UIFix](https://thunderstore.io/c/dyson-sphere-program/p/BUG/BUG_UIFix/).
+The runtime patches apply only to Galactic Scale 2.81.9. Other versions are skipped and logged. Removing the plugin restores the original behavior. The star count display fix is in [BUG_UIFix](https://thunderstore.io/c/dyson-sphere-program/p/BUG/BUG_UIFix/).
 
 ## Licence
 
