@@ -1,10 +1,10 @@
 {
     "name": "BUG_GalacticScalePatch",
-    "version_number": "1.0.19",
+    "version_number": "1.0.20",
     "website_url": "https://github.com/darkenb/GalacticScalePatch",
-    "description": "Reduces duplicate theme assets and checks replacement Dark Fog hive orbits during save loading in Galactic Scale 2.81.9.",
+    "description": "Reduces duplicate theme assets and checks replacement Dark Fog hive orbits during save loading in Galactic Scale 2.81.10.",
     "dependencies": [
         "xiaoye97-BepInEx-5.4.17",
-        "Galactic_Scale-GalacticScale-2.81.9"
+        "Galactic_Scale-GalacticScale-2.81.10"
     ]
 }

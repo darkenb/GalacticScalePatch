@@ -6,19 +6,19 @@ using BepInEx.Bootstrap;
 using BepInEx.Logging;
 using HarmonyLib;
 
-[assembly: AssemblyVersion("1.0.19.0")]
-[assembly: AssemblyFileVersion("1.0.19.0")]
-[assembly: AssemblyInformationalVersion("1.0.19")]
+[assembly: AssemblyVersion("1.0.20.0")]
+[assembly: AssemblyFileVersion("1.0.20.0")]
+[assembly: AssemblyInformationalVersion("1.0.20")]
 
 namespace GalacticScalePatch
 {
-    // Fixes for GalacticScale 2.81.9, applied to the original mod at runtime with Harmony. GalacticScale's own DLL is
+    // Fixes for GalacticScale 2.81.10, applied to the original mod at runtime with Harmony. GalacticScale's own DLL is
     // not changed. A build of GalacticScale that already carries these fixes is left alone.
-    [BepInPlugin(Guid, "BUG_GalacticScalePatch", "1.0.19")]
+    [BepInPlugin(Guid, "BUG_GalacticScalePatch", "1.0.20")]
     [BepInDependency(GalacticScale)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "bug.dsp.galacticscalepatch", GalacticScale = "dsp.galactic-scale.2", ExpectedVersion = "2.81.9";
+        public const string Guid = "bug.dsp.galacticscalepatch", GalacticScale = "dsp.galactic-scale.2", ExpectedVersion = "2.81.10";
         internal static ManualLogSource Log;
         Harmony harmony;
 

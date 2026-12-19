@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.20
+
+- Target Galactic Scale 2.81.10. Removed the empty vein group fix: Galactic Scale now saves and loads those groups itself, including saves already written with `{}`. Audio and reflection sharing and hive orbit validation still apply.
+
 ## 1.0.19
 
 - Saves and loads vein groups that have no veins (Astral adds such groups to start-system planets). Galactic Scale wrote them as `{}` and then could not read its own `.gs2` file back, so loading the save aborted at the loading screen. Saves already written this way load again.

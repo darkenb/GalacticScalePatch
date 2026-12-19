@@ -46,27 +46,6 @@ namespace GalacticScalePatch
             return code;
         }
 
-        // GSFSVeinTypeConverter writes a vein group with no veins as {} but its reader requires "type", so the
-        // whole .gs2 fails to load and the game start aborts (Astral adds such groups to start-system planets).
-        // Write the type of an empty group, and read an old {} back as the empty group it was.
-        [HarmonyPostfix, HarmonyPatch(typeof(GSFSVeinTypeConverter), "DoSerialize")]
-        static void WriteEmptyType(GSVeinType model, Dictionary<string, GSSerializer.fsData> serialized)
-        {
-            if (model?.veins == null || model.veins.Count > 0) return;
-            if (!GSVeinType.insaneVeinTypes.TryGetValue(model.type, out var name)) name = model.type.ToString();
-            serialized["type"] = new GSSerializer.fsData(name);
-            serialized["rare"] = new GSSerializer.fsData(model.rare);
-        }
-
-        [HarmonyPrefix, HarmonyPatch(typeof(GSFSVeinTypeConverter), "DoDeserialize")]
-        static bool ReadEmpty(Dictionary<string, GSSerializer.fsData> data, ref GSVeinType model, ref GSSerializer.fsResult __result)
-        {
-            if (data == null || data.Count > 0) return true;
-            model = new GSVeinType();
-            __result = GSSerializer.fsResult.Success;
-            return false;
-        }
-
         public static float ValidateOrbit(float selected, List<float> remaining, StarData star) =>
             SelectOrbit(selected, remaining, star.radius * 800f / 40000f + 0.1f, star.systemRadius);
 
