@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.21
+
+- Target Galactic Scale 2.81.11. The patched methods are unchanged; audio and reflection sharing and hive orbit validation still apply.
+
 ## 1.0.20
 
 - Target Galactic Scale 2.81.10. Removed the empty vein group fix: Galactic Scale now saves and loads those groups itself, including saves already written with `{}`. Audio and reflection sharing and hive orbit validation still apply.
