@@ -18,16 +18,9 @@
 
 ## 1.0.17
 
-- Target Galactic Scale 2.81.8. Keep audio and reflection sharing and hive orbit validation. Galactic Scale handles custom ocean materials.
-
-## 1.0.16
-
-- During save loading, prefer an in-range hive orbit when Galactic Scale draws another invalid radius. Keep the original draw when no suitable candidate remains.
-
-## 1.0.15
-
-- Target Galactic Scale 2.81.7. Removed the surface, foundation, scan, generation, preview input, save validation and error logging patches now handled upstream. Galactic Scale also handles tint caching and preview cleanup.
+- Target Galactic Scale 2.81.8. Removed the surface, foundation, scan, generation, preview input, save validation and error logging patches now handled upstream. Galactic Scale also handles tint caching, preview cleanup and custom ocean materials.
 - Share ambient clips in CopySettingsAndAssets and custom reflection maps in Clone. Other Galactic Scale versions are skipped.
+- During save loading, prefer an in-range hive orbit when Galactic Scale draws another invalid radius. Keep the original draw when no suitable candidate remains.
 
 ## 1.0.14
 
@@ -45,9 +38,7 @@
 
 Blueprint foundation on planets smaller or larger than the vanilla 200 radius now flattens the ground like the game's own foundation brush. The game's blueprint code sizes the fully flattened area under each tile for radius 200 only; on a radius-80 moon it shrank to less than half, so hills showed through pasted foundation in large patches. Foundation already pasted keeps those patches until it is painted over again.
 
-## 1.0.11
-
-Updated for Galactic Scale 2.81.6. The fixes are unchanged; 2.81.6 does not touch the code they patch.
+Updated for Galactic Scale 2.81.6.
 
 ## 1.0.10
 
